@@ -66,10 +66,16 @@ static void parser_synchronize(Parser *p) {
 }
 
 static void parser_advance(Parser *p) {
-    do {
-        p->prev = p->curr;
+    p->prev = p->curr;
+    while (true) {
         p->curr = lexer_next(p->lex);
-    } while (p->curr.type == TOKEN_UNKNOWN);
+        if (p->curr.type != TOKEN_UNKNOWN) break;
+
+        p->errored = true;
+        LOG(ERROR, "%s:%zu:%zu: %s",
+            p->src_path, p->curr.line, p->curr.col,
+            lex_error_message(p->curr.error));
+    }
 }
 
 static Token parser_consume(Parser *p, TokenType type, const char *err) {
