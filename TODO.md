@@ -9,8 +9,8 @@ generation is deferred to 0.2.0.
 - [x] Finalize keyword and reserved-feature token handling.
 - [x] Support numeric literals, separators, bases, and floating-point forms.
 - [x] Support string and one-byte character literals with escapes.
-- [ ] Validate comments, unterminated literals, and invalid characters.
-- [ ] Preserve accurate source locations on every token.
+- [x] Validate comments, unterminated literals, and invalid characters.
+- [x] Preserve accurate source locations on every token.
 
 ## AST and parser
 
@@ -45,7 +45,7 @@ generation is deferred to 0.2.0.
 
 ## Tests
 
-- [ ] Add lexer tests for valid and invalid token streams.
+- [x] Add lexer tests for valid and invalid token streams.
 - [ ] Add parser coverage for every grammar rule.
 - [ ] Add semantic tests for valid and invalid programs.
 - [ ] Add diagnostic recovery tests with multiple independent errors.
