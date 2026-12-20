@@ -288,7 +288,7 @@ StringStream read_file(const char *path) {
     fclose(f);
 
     ss.data = buf;
-    ss.len = strlen(buf);
+    ss.len = bytes_read;
 
     return ss;
 }
@@ -353,7 +353,7 @@ char *format_token(Arena *a, Token t) {
         [TOKEN_SLASH] = "TOKEN_SLASH",
         [TOKEN_EQ] = "TOKEN_EQ",
         [TOKEN_PAREN_LEFT] = "TOKEN_PAREN_LEFT",
-        [TOKEN_PAREN_RIGHT] = "TOKEN_PARENT_RIGHT",
+        [TOKEN_PAREN_RIGHT] = "TOKEN_PAREN_RIGHT",
         [TOKEN_BRACE_LEFT] = "TOKEN_BRACE_LEFT",
         [TOKEN_BRACE_RIGHT] = "TOKEN_BRACE_RIGHT",
         [TOKEN_CURLY_LEFT] = "TOKEN_CURLY_LEFT",
@@ -377,6 +377,7 @@ char *format_token(Arena *a, Token t) {
         [TOKEN_MINUS_EQ] = "TOKEN_MINUS_EQ",
         [TOKEN_MULTI_EQ] = "TOKEN_MULTI_EQ",
         [TOKEN_DIV_EQ] = "TOKEN_DIV_EQ",
+        [TOKEN_PERCENT_EQ] = "TOKEN_PERCENT_EQ",
         [TOKEN_EQ_EQ] = "TOKEN_EQ_EQ",
         [TOKEN_NOT_EQ] = "TOKEN_NOT_EQ",
         [TOKEN_LT] = "TOKEN_LT",

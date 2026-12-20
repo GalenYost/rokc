@@ -54,7 +54,7 @@ typedef enum {
     // OPERATORS
     TOKEN_PLUS_PLUS, TOKEN_PLUS_EQ,
     TOKEN_MINUS_MINUS, TOKEN_MINUS_EQ,
-    TOKEN_MULTI_EQ, TOKEN_DIV_EQ,
+    TOKEN_MULTI_EQ, TOKEN_DIV_EQ, TOKEN_PERCENT_EQ,
     TOKEN_EQ_EQ, TOKEN_NOT_EQ,
     TOKEN_LT, TOKEN_LT_EQ,
     TOKEN_GT, TOKEN_GT_EQ,
@@ -116,11 +116,27 @@ struct DataType {
     int pointer_depth;
 };
 
+typedef enum {
+    LEX_ERR_NONE = 0,
+    LEX_ERR_UNTERMINATED_COMMENT,
+    LEX_ERR_UNTERMINATED_STRING,
+    LEX_ERR_INVALID_ESCAPE,
+    LEX_ERR_UNTERMINATED_CHAR,
+    LEX_ERR_EMPTY_CHAR,
+    LEX_ERR_MULTIBYTE_CHAR,
+    LEX_ERR_INVALID_NUMBER,
+    LEX_ERR_INVALID_CHAR,
+    LEX_ERR_OUT_OF_MEMORY,
+} LexErrorKind;
+
 struct Token {
     TokenType type;
+    LexErrorKind error;
     StringStream view;
     size_t line;
     size_t col;
+    size_t end_line;
+    size_t end_col;
 };
 
 // NODES

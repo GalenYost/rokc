@@ -8,7 +8,7 @@
 static bool is_at_end(Lexer *lex);
 static bool lexer_match(Lexer *lex, char expected);
 
-static void skip_whitespace(Lexer *lex);
+static bool skip_trivia(Lexer *lex, Token *err_token);
 
 static bool is_digit(char c);
 static bool decode_escape(char escape, char *decoded);
@@ -27,39 +27,74 @@ static Token identify_number(Lexer *lex);
 static TokenType identify_numeric_type(const char *name, size_t len);
 
 static bool is_at_end(Lexer *lex) {
-    return *lex->current == '\0';
+    return lex->current >= lex->end;
 }
 
 static bool lexer_match(Lexer *lex, char expected) {
     if (is_at_end(lex)) return false;
     if (*lex->current != expected) return false;
 
-    lex->current++;
-    lex->col++;
+    lexer_advance(lex);
     return true;
 }
 
-static void skip_whitespace(Lexer *lex) {
-    while (true) {
+static bool skip_trivia(Lexer *lex, Token *err_token) {
+    while (!is_at_end(lex)) {
         char c = lexer_peek(lex);
         switch (c) {
             case ' ':
             case '\r':
             case '\t':
-            case '\n': {
+            case '\n':
                 lexer_advance(lex);
                 break;
-            }
             case '/':
-                if (lex->current[1] == '/') {
-                    while (lexer_peek(lex) != '\n' && !is_at_end(lex)) {
+                if (lexer_peek_next(lex) == '/') {
+                    while (!is_at_end(lex) && lexer_peek(lex) != '\n') {
                         lexer_advance(lex);
                     }
-                } else return;
+                } else if (lexer_peek_next(lex) == '*') {
+                    const char *comment_start = lex->current;
+                    size_t start_line = lex->line;
+                    size_t start_col = lex->col;
+                    lexer_advance(lex); // '/'
+                    lexer_advance(lex); // '*'
+
+                    bool closed = false;
+                    while (!is_at_end(lex)) {
+                        if (lexer_peek(lex) == '*' && lexer_peek_next(lex) == '/') {
+                            lexer_advance(lex); // '*'
+                            lexer_advance(lex); // '/'
+                            closed = true;
+                            break;
+                        }
+                        lexer_advance(lex);
+                    }
+
+                    if (!closed) {
+                        *err_token = (Token){
+                            .type = TOKEN_UNKNOWN,
+                            .error = LEX_ERR_UNTERMINATED_COMMENT,
+                            .view = {
+                                .data = (char *)comment_start,
+                                .len = (size_t)(lex->current - comment_start),
+                            },
+                            .line = start_line,
+                            .col = start_col,
+                            .end_line = lex->line,
+                            .end_col = lex->col,
+                        };
+                        return false;
+                    }
+                } else {
+                    return true;
+                }
                 break;
-            default: return;
+            default:
+                return true;
         }
     }
+    return true;
 }
 
 static bool is_digit(char c) {
@@ -99,8 +134,7 @@ static char lexer_peek(Lexer *lex) {
 }
 
 static char lexer_peek_next(Lexer *lex) {
-    if (is_at_end(lex)) return '\0';
-    if (lex->current[1] == '\0') return '\0';
+    if (lex->current >= lex->end || lex->current + 1 >= lex->end) return '\0';
     return lex->current[1];
 }
 
@@ -124,37 +158,41 @@ static Token lex_string(Lexer *lex) {
 
     const char *content = lex->current;
     const char *scan = content;
-    bool valid = true;
     bool has_interpolation = false;
     bool closed = false;
+    bool invalid_escape = false;
+    bool invalid_char = false;
 
-    while (*scan != '\0') {
+    while (scan < lex->end) {
         if (*scan == '"') {
             closed = true;
             break;
         }
-        if (*scan == '\n') {
-            valid = false;
+        if (*scan == '\n' || *scan == '\r') {
             break;
+        }
+        if (*scan == '\0') {
+            invalid_char = true;
+            scan++;
+            continue;
         }
         if (*scan == '\\') {
             char ignored;
-            if (scan[1] == '\n') {
-                valid = false;
+            if (scan + 1 >= lex->end) {
                 scan++;
                 break;
             }
-            if (scan[1] == '\0' || !decode_escape(scan[1], &ignored)) {
-                valid = false;
-            }
-            if (scan[1] == '\0') {
+            if (scan[1] == '\n' || scan[1] == '\r') {
                 scan++;
                 break;
+            }
+            if (!decode_escape(scan[1], &ignored)) {
+                invalid_escape = true;
             }
             scan += 2;
             continue;
         }
-        if (*scan == '$' && scan[1] == '{') has_interpolation = true;
+        if (*scan == '$' && scan + 1 < lex->end && scan[1] == '{') has_interpolation = true;
         scan++;
     }
 
@@ -162,26 +200,36 @@ static Token lex_string(Lexer *lex) {
     // unescaped newline, so normal whitespace handling can recover afterward.
     while (lex->current < scan) lexer_advance(lex);
 
-    if (!closed) valid = false;
     const char *content_end = scan;
     if (closed) lexer_advance(lex); // closing quote
 
-    if (!valid) {
+    LexErrorKind err = LEX_ERR_NONE;
+    if (!closed) err = LEX_ERR_UNTERMINATED_STRING;
+    else if (invalid_escape) err = LEX_ERR_INVALID_ESCAPE;
+    else if (invalid_char) err = LEX_ERR_INVALID_CHAR;
+
+    if (err != LEX_ERR_NONE) {
         return (Token) {
             .type = TOKEN_UNKNOWN,
+            .error = err,
             .view = {
                 .data = (char *)lex->start,
                 .len = (size_t)(lex->current - lex->start),
             },
-            .line = lex->line,
-            .col = lex->col,
         };
     }
 
     size_t source_len = (size_t)(content_end - content);
     char *dest = (char *)arena_alloc(lex->arena, source_len + 1);
     if (!dest) {
-        return (Token) { .type = TOKEN_UNKNOWN, .line = lex->line, .col = lex->col };
+        return (Token) {
+            .type = TOKEN_UNKNOWN,
+            .error = LEX_ERR_OUT_OF_MEMORY,
+            .view = {
+                .data = (char *)lex->start,
+                .len = (size_t)(lex->current - lex->start),
+            },
+        };
     }
 
     size_t decoded_len = 0;
@@ -198,8 +246,6 @@ static Token lex_string(Lexer *lex) {
     return (Token) {
         .type = has_interpolation ? TOKEN_LIT_STR_INTERP : TOKEN_LIT_STR,
         .view = { .data = dest, .len = decoded_len },
-        .line = lex->line,
-        .col = lex->col,
     };
 }
 
@@ -207,52 +253,76 @@ static Token lex_char(Lexer *lex) {
     lexer_advance(lex); // opening quote
 
     char decoded = '\0';
-    bool valid = true;
+    LexErrorKind err = LEX_ERR_NONE;
+    bool closed = false;
 
-    if (is_at_end(lex) || lexer_peek(lex) == '\n' || lexer_peek(lex) == '\'') {
-        valid = false;
+    if (is_at_end(lex) || lexer_peek(lex) == '\n' || lexer_peek(lex) == '\r') {
+        err = LEX_ERR_UNTERMINATED_CHAR;
+    } else if (lexer_peek(lex) == '\'') {
+        lexer_advance(lex); // closing quote
+        closed = true;
+        err = LEX_ERR_EMPTY_CHAR;
+    } else if (lexer_peek(lex) == '\0') {
+        lexer_advance(lex);
+        err = LEX_ERR_INVALID_CHAR;
     } else if (lexer_peek(lex) == '\\') {
         lexer_advance(lex);
-        if (is_at_end(lex) || lexer_peek(lex) == '\n' ||
-            !decode_escape(lexer_peek(lex), &decoded)) {
-            valid = false;
-            if (!is_at_end(lex) && lexer_peek(lex) != '\n') lexer_advance(lex);
+        if (is_at_end(lex) || lexer_peek(lex) == '\n' || lexer_peek(lex) == '\r') {
+            err = LEX_ERR_UNTERMINATED_CHAR;
         } else {
-            lexer_advance(lex);
+            char esc = lexer_advance(lex);
+            if (!decode_escape(esc, &decoded)) {
+                err = LEX_ERR_INVALID_ESCAPE;
+            }
         }
     } else {
         decoded = lexer_advance(lex);
     }
 
-    if (!lexer_match(lex, '\'')) {
-        valid = false;
-        while (!is_at_end(lex) && lexer_peek(lex) != '\n' && lexer_peek(lex) != '\'') {
-            lexer_advance(lex);
+    if (!closed && err != LEX_ERR_UNTERMINATED_CHAR) {
+        if (lexer_match(lex, '\'')) {
+            closed = true;
+        } else {
+            while (!is_at_end(lex) && lexer_peek(lex) != '\n' &&
+                   lexer_peek(lex) != '\r' && lexer_peek(lex) != '\'') {
+                lexer_advance(lex);
+            }
+            closed = lexer_match(lex, '\'');
+            if (!closed) {
+                err = LEX_ERR_UNTERMINATED_CHAR;
+            } else if (err == LEX_ERR_NONE) {
+                err = LEX_ERR_MULTIBYTE_CHAR;
+            }
         }
-        lexer_match(lex, '\'');
     }
 
-    if (!valid) {
+    if (err != LEX_ERR_NONE) {
         return (Token) {
             .type = TOKEN_UNKNOWN,
+            .error = err,
             .view = {
                 .data = (char *)lex->start,
                 .len = (size_t)(lex->current - lex->start),
             },
-            .line = lex->line,
-            .col = lex->col,
         };
     }
 
     char *value = (char *)arena_alloc(lex->arena, 1);
-    if (!value) return (Token) { .type = TOKEN_UNKNOWN, .line = lex->line, .col = lex->col };
+    if (!value) {
+        return (Token) {
+            .type = TOKEN_UNKNOWN,
+            .error = LEX_ERR_OUT_OF_MEMORY,
+            .view = {
+                .data = (char *)lex->start,
+                .len = (size_t)(lex->current - lex->start),
+            },
+        };
+    }
     *value = decoded;
 
     return (Token) {
         .type = TOKEN_LIT_CHAR,
         .view = { .data = value, .len = 1 },
-        .line = lex->line,
-        .col = lex->col,
     };
 }
 
@@ -387,12 +457,18 @@ static Token identify_symbols_and_operators(Lexer *lex) {
             } else t.type = TOKEN_XOR;
             break;
         }
+        case '~': {
+            t.type = TOKEN_BIT_NOT;
+            break;
+        }
         case '.': {
             t.type = TOKEN_DOT;
             break;
         }
         case '%': {
-            t.type = TOKEN_PERCENT;
+            if (lexer_match(lex, '=')) {
+                t.type = TOKEN_PERCENT_EQ;
+            } else t.type = TOKEN_PERCENT;
             break;
         }
         case '$': {
@@ -429,6 +505,17 @@ static Token identify_symbols_and_operators(Lexer *lex) {
         }
         case '@': {
             t.type = TOKEN_AT;
+            break;
+        }
+        default: {
+            t.type = TOKEN_UNKNOWN;
+            t.error = LEX_ERR_INVALID_CHAR;
+            if (((unsigned char)c & 0x80u) != 0) {
+                while (!is_at_end(lex) &&
+                       (((unsigned char)lexer_peek(lex) & 0xC0u) == 0x80u)) {
+                    lexer_advance(lex);
+                }
+            }
             break;
         }
     };
@@ -528,8 +615,8 @@ static Token identify_number(Lexer *lex) {
     bool valid = true;
     unsigned base = 10;
 
-    if (lex->current[0] == '0') {
-        switch (lex->current[1]) {
+    if (lexer_peek(lex) == '0') {
+        switch (lexer_peek_next(lex)) {
             case 'x': base = 16; break;
             case 'b': base = 2; break;
             case 'o': base = 8; break;
@@ -574,16 +661,13 @@ static Token identify_number(Lexer *lex) {
     if (!valid) {
         return (Token) {
             .type = TOKEN_UNKNOWN,
+            .error = LEX_ERR_INVALID_NUMBER,
             .view = ss,
-            .line = lex->line,
-            .col = lex->col,
         };
     }
 
     Token t = {
         .type = type,
-        .line = lex->line,
-        .col = lex->col,
         .view = sstream_remove(lex->arena, ss, '_'),
     };
 
@@ -622,10 +706,29 @@ static TokenType identify_numeric_type(const char *name, size_t len) {
     return TOKEN_IDENT;
 }
 
+const char *lex_error_message(LexErrorKind err) {
+    switch (err) {
+        case LEX_ERR_NONE: return "no lexical error";
+        case LEX_ERR_UNTERMINATED_COMMENT: return "unterminated block comment";
+        case LEX_ERR_UNTERMINATED_STRING: return "unterminated string literal";
+        case LEX_ERR_INVALID_ESCAPE: return "invalid escape sequence";
+        case LEX_ERR_UNTERMINATED_CHAR: return "unterminated character literal";
+        case LEX_ERR_EMPTY_CHAR: return "empty character literal";
+        case LEX_ERR_MULTIBYTE_CHAR: return "character literal must represent exactly one byte";
+        case LEX_ERR_INVALID_NUMBER: return "malformed numeric literal";
+        case LEX_ERR_INVALID_CHAR: return "invalid character";
+        case LEX_ERR_OUT_OF_MEMORY: return "out of memory while lexing token";
+    }
+    return "unknown lexical error";
+}
+
 Lexer lexer_new(StringStream ss, Arena *a) {
+    const char *begin = ss.data ? ss.data : "";
+    const char *end = ss.data ? ss.data + ss.len : begin;
     return (Lexer) {
-        .start = ss.data,
-        .current = ss.data,
+        .start = begin,
+        .current = begin,
+        .end = end,
         .line = 1,
         .col = 1,
         .arena = a,
@@ -633,14 +736,24 @@ Lexer lexer_new(StringStream ss, Arena *a) {
 }
 
 Token lexer_next(Lexer *lex) {
-    skip_whitespace(lex);
-    lex->start = lex->current;
+    Token err_token = {0};
+    if (!skip_trivia(lex, &err_token)) {
+        return err_token;
+    }
 
+    lex->start = lex->current;
     size_t start_line = lex->line;
     size_t start_col = lex->col;
 
     if (is_at_end(lex)) {
-        return (Token){ .type = TOKEN_EOF, .line = lex->line, .col = lex->col, .view = {0} };
+        return (Token){
+            .type = TOKEN_EOF,
+            .line = start_line,
+            .col = start_col,
+            .end_line = start_line,
+            .end_col = start_col,
+            .view = {0},
+        };
     }
 
     char c = lexer_peek(lex);
@@ -660,5 +773,7 @@ Token lexer_next(Lexer *lex) {
 
     t.line = start_line;
     t.col = start_col;
+    t.end_line = lex->line;
+    t.end_col = lex->col;
     return t;
 }
