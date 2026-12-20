@@ -15,3 +15,6 @@ run: bootstrap
 
 clear: bootstrap
 	./$(NOB_EXEC) clear
+
+test: bootstrap
+	./$(NOB_EXEC) test

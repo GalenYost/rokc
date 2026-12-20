@@ -3,6 +3,11 @@
 
 #include "config.h"
 
+int starts_with(const char *str, const char *prefix) {
+    size_t prefix_len = strlen(prefix);
+    return strncmp(str, prefix, prefix_len) == 0;
+}
+
 int ends_with(const char *str, const char *suffix) {
     size_t str_len = strlen(str);
     size_t suffix_len = strlen(suffix);
@@ -10,7 +15,7 @@ int ends_with(const char *str, const char *suffix) {
     return strcmp(str + str_len - suffix_len, suffix) == 0;
 }
 
-void collect_sources(Nob_Cmd *cmd, const char *dir_path) {
+void collect_sources_excluding(Nob_Cmd *cmd, const char *dir_path, const char *exclude_path) {
     Nob_File_Paths children = {0};
     if (!nob_read_entire_dir(dir_path, &children)) return;
 
@@ -20,15 +25,20 @@ void collect_sources(Nob_Cmd *cmd, const char *dir_path) {
         if (strcmp(name, "..") == 0) continue;
 
         const char *path = nob_temp_sprintf("%s/%s", dir_path, name);
+        if (exclude_path && strcmp(path, exclude_path) == 0) continue;
 
         if (nob_get_file_type(path) == NOB_FILE_DIRECTORY) {
-            collect_sources(cmd, path);
+            collect_sources_excluding(cmd, path, exclude_path);
         } else {
             if (ends_with(name, ".c")) {
                 nob_cmd_append(cmd, path);
             }
         }
     }
+}
+
+void collect_sources(Nob_Cmd *cmd, const char *dir_path) {
+    collect_sources_excluding(cmd, dir_path, NULL);
 }
 
 typedef struct {
@@ -105,6 +115,58 @@ bool run_clear() {
     return nob_cmd_run(&cmd);
 }
 
+bool run_tests() {
+    nob_log(INFO, "--- Running %s Test Suite ---", COMPILER_NAME);
+
+    if (!nob_mkdir_if_not_exists(BUILD_FOLDER)) return false;
+
+    Nob_File_Paths entries = {0};
+    if (!nob_read_entire_dir("tests", &entries)) {
+        nob_log(ERROR, "Could not read tests/ directory");
+        return false;
+    }
+
+    size_t ran = 0;
+    size_t failed = 0;
+
+    for (size_t i = 0; i < entries.count; ++i) {
+        const char *name = entries.items[i];
+        if (!starts_with(name, "test_") || !ends_with(name, ".c")) continue;
+
+        size_t stem_len = strlen(name) - 2;
+        const char *src_path = nob_temp_sprintf("tests/%s", name);
+        const char *bin_path = nob_temp_sprintf("%s/%.*s", BUILD_FOLDER, (int)stem_len, name);
+
+        Nob_Cmd build_cmd = {0};
+        nob_cmd_append(&build_cmd, "cc", "-Wall", "-Wextra", "-O0", "-g", "-I.");
+        nob_cmd_append(&build_cmd, "-o", bin_path, src_path);
+        collect_sources_excluding(&build_cmd, "src", "src/main.c");
+
+        if (!nob_cmd_run(&build_cmd)) {
+            nob_log(ERROR, "Failed to build test: %s", src_path);
+            failed++;
+            ran++;
+            continue;
+        }
+
+        Nob_Cmd run_cmd = {0};
+        nob_cmd_append(&run_cmd, bin_path);
+        if (!nob_cmd_run(&run_cmd)) {
+            nob_log(ERROR, "Test failed: %s", src_path);
+            failed++;
+        }
+        ran++;
+    }
+
+    if (ran == 0) {
+        nob_log(ERROR, "No test_*.c files found in tests/");
+        return false;
+    }
+
+    nob_log(INFO, "Test suites: %zu passed, %zu failed", ran - failed, failed);
+    return failed == 0;
+}
+
 int main(int argc, char **argv) {
     NOB_GO_REBUILD_URSELF(argc, argv);
 
@@ -136,7 +198,7 @@ int main(int argc, char **argv) {
     }
     
     if (command(subcmd, &commands, "test", "", "Run test suite")) {
-        nob_log(INFO, "TODO: Implement test runner");
+        if (!run_tests()) return 1;
         return 0;
     }
 
