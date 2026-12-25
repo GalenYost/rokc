@@ -54,7 +54,7 @@ typedef enum {
     // OPERATORS
     TOKEN_PLUS_PLUS, TOKEN_PLUS_EQ,
     TOKEN_MINUS_MINUS, TOKEN_MINUS_EQ,
-    TOKEN_MULTI_EQ, TOKEN_DIV_EQ,
+    TOKEN_MULTI_EQ, TOKEN_DIV_EQ, TOKEN_PERCENT_EQ,
     TOKEN_EQ_EQ, TOKEN_NOT_EQ,
     TOKEN_LT, TOKEN_LT_EQ,
     TOKEN_GT, TOKEN_GT_EQ,
@@ -77,16 +77,20 @@ typedef enum {
     TOKEN_CONST, TOKEN_ENUM,
     TOKEN_TRUE, TOKEN_FALSE,
     TOKEN_SWITCH, TOKEN_CASE,
-    TOKEN_DEFAULT,
+    TOKEN_DEFAULT, TOKEN_AS,
+    TOKEN_DO, TOKEN_UNION,
+    TOKEN_SIZEOF, TOKEN_ALIGNOF,
 
     // TYPES
     TOKEN_CHAR,
-    TOKEN_INT, TOKEN_FLOAT,
+    TOKEN_SIGNED_INT,
+    TOKEN_UNSIGNED_INT,
+    TOKEN_FLOAT,
     TOKEN_BOOL,
     TOKEN_VOID, TOKEN_NULL,
 
     // LITERALS
-    TOKEN_LIT_STR, TOKEN_LIT_CHAR,
+    TOKEN_LIT_STR, TOKEN_LIT_STR_INTERP, TOKEN_LIT_CHAR,
     TOKEN_LIT_INT, TOKEN_LIT_FLOAT,
     TOKEN_IDENT,
 
@@ -97,23 +101,42 @@ typedef enum {
 } TokenType;
 
 typedef enum {
-    TYPE_VOID, TYPE_NULL,
-    TYPE_INT, TYPE_FLOAT,
-    TYPE_CHAR,
-    TYPE_BOOL, TYPE_CUSTOM,
+    TYPE_INT, TYPE_UINT,
+    TYPE_FLOAT,
+    TYPE_CHAR, TYPE_BOOL,
+    TYPE_VOID,
+    TYPE_CUSTOM,
 } TypeKind;
 
 struct DataType {
     TypeKind kind;
     StringStream name;
+    unsigned bit_width; // zero when the width is target-defined or not applicable
+    bool is_target_sized;
     int pointer_depth;
 };
 
+typedef enum {
+    LEX_ERR_NONE = 0,
+    LEX_ERR_UNTERMINATED_COMMENT,
+    LEX_ERR_UNTERMINATED_STRING,
+    LEX_ERR_INVALID_ESCAPE,
+    LEX_ERR_UNTERMINATED_CHAR,
+    LEX_ERR_EMPTY_CHAR,
+    LEX_ERR_MULTIBYTE_CHAR,
+    LEX_ERR_INVALID_NUMBER,
+    LEX_ERR_INVALID_CHAR,
+    LEX_ERR_OUT_OF_MEMORY,
+} LexErrorKind;
+
 struct Token {
     TokenType type;
+    LexErrorKind error;
     StringStream view;
     size_t line;
     size_t col;
+    size_t end_line;
+    size_t end_col;
 };
 
 // NODES

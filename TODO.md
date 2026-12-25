@@ -1,16 +1,16 @@
-# RokC 0.1.0 TODO
+# Tuff 0.1.0 TODO
 
 This checklist tracks implementation work for the 0.1.0 front-end release. The release must
-process a single `.rok` source file, validate it, and report useful diagnostics; native executable
+process a single `.tuff` source file, validate it, and report useful diagnostics; native executable
 generation is deferred to 0.2.0.
 
 ## Lexer and tokens
 
-- [ ] Finalize keyword and reserved-feature token handling.
-- [ ] Support numeric literals, separators, bases, and floating-point forms.
-- [ ] Support string and one-byte character literals with escapes.
-- [ ] Validate comments, unterminated literals, and invalid characters.
-- [ ] Preserve accurate source locations on every token.
+- [x] Finalize keyword and reserved-feature token handling.
+- [x] Support numeric literals, separators, bases, and floating-point forms.
+- [x] Support string and one-byte character literals with escapes.
+- [x] Validate comments, unterminated literals, and invalid characters.
+- [x] Preserve accurate source locations on every token.
 
 ## AST and parser
 
@@ -38,14 +38,14 @@ generation is deferred to 0.2.0.
 
 - [ ] Add structured diagnostics with source spans, notes, and severity.
 - [ ] Distinguish recoverable source errors from fatal/internal compiler errors.
-- [ ] Implement `rokc check <source.rok>`.
-- [ ] Implement `rokc dump-ast <source.rok>`.
-- [ ] Implement `rokc help` and `rokc version`.
+- [ ] Implement `tuff check <source.tuff>`.
+- [ ] Implement `tuff dump-ast <source.tuff>`.
+- [ ] Implement `tuff help` and `tuff version`.
 - [ ] Remove hardcoded source-file assumptions.
 
 ## Tests
 
-- [ ] Add lexer tests for valid and invalid token streams.
+- [x] Add lexer tests for valid and invalid token streams.
 - [ ] Add parser coverage for every grammar rule.
 - [ ] Add semantic tests for valid and invalid programs.
 - [ ] Add diagnostic recovery tests with multiple independent errors.
@@ -54,6 +54,6 @@ generation is deferred to 0.2.0.
 ## Release gate
 
 - [ ] `make build` succeeds without new warnings.
-- [ ] Valid 0.1 programs pass `rokc check`.
+- [ ] Valid 0.1 programs pass `tuff check`.
 - [ ] Invalid programs fail with useful diagnostics and nonzero status.
 - [ ] Every 0.1 grammar rule has parser and test coverage.
