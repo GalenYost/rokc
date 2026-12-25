@@ -5,10 +5,10 @@ Status: Planned for 0.1.0
 The compiler accepts explicit source paths rather than relying on a hardcoded entry file.
 
 ```text
-rokc check source.rok       # lex, parse, and semantically validate one file
-rokc dump-ast source.rok    # print the formatted AST for debugging
-rokc help
-rokc version
+tuff check source.tuff       # lex, parse, and semantically validate one file
+tuff dump-ast source.tuff    # print the formatted AST for debugging
+tuff help
+tuff version
 ```
 
 `check` returns success only when the front end accepts the input. `dump-ast` is a diagnostic

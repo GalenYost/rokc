@@ -2,9 +2,9 @@
 
 Status: Planned for 0.1.0 (switch expressions); richer patterns later
 
-RokC supports value-producing switch expressions with implicit arm values:
+Tuff supports value-producing switch expressions with implicit arm values:
 
-```rok
+```tuff
 const int player_health_mult = switch (player.class) {
     case PlayerClass.Warrior: 3;
     case PlayerClass.Mage: 2;

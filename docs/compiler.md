@@ -1,14 +1,14 @@
-# RokC Compiler Phases
+# Tuff Compiler Phases
 
-This document outlines the internal architecture and compilation process for the RokC compiler.
+This document outlines the internal architecture and compilation process for the Tuff compiler.
 
 ### Lexical Analysis
-The Lexer takes the `.rok` source code and converts it into a stream of `Token`s.
+The Lexer takes the `.tuff` source code and converts it into a stream of `Token`s.
 It handles ignoring whitespace and comments, identifies keywords, identifiers, string literals, and operators.
 
 ### Syntax Analysis
 The Parser is a Recursive Descent parser that consumes the `Token` stream and builds an Abstract Syntax Tree (AST).
-It validates that the tokens form valid RokC grammar constructs (as defined in `grammar.md`). The result is a tree of `Node` structures.
+It validates that the tokens form valid Tuff grammar constructs (as defined in `grammar.md`). The result is a tree of `Node` structures.
 
 ### Semantic Analysis & Type Checking
 The compiler traverses the AST to resolve types, ensure variables are declared before use, and validate that operations are performed on compatible types. It also checks that decorators are valid and applied to correct node types.

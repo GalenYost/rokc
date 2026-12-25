@@ -4,7 +4,7 @@ Status: Planned for 0.1.0
 
 ## Primitive type direction
 
-RokC will provide both a target-native default integer and explicit-width integer types:
+Tuff will provide both a target-native default integer and explicit-width integer types:
 
 ```text
 int  // signed integer whose width follows the compilation target
@@ -63,7 +63,7 @@ this does not establish a general implicit conversion between `char` and `u8` ex
 
 `bool` is a logical type with canonical representation values `0` and `1`:
 
-```rok
+```tuff
 bool enabled = true;
 bool disabled = false;
 ```
@@ -72,7 +72,7 @@ The only boolean literals are `true` and `false`. Numeric literals `0` and `1` r
 
 Conditions are strictly boolean. Control-flow conditions and logical operators do not implicitly convert integers or pointers to `bool`:
 
-```rok
+```tuff
 if (count != 0) { ... }
 if (ptr != null) { ... }
 ```
@@ -83,7 +83,7 @@ Expressions such as `if (count)` and `if (ptr)` are rejected unless an explicit 
 
 Pointers are nullable by definition. Conceptually, `T*` behaves like a pointer to `T` plus a null state, but users do not write an explicit union type for it:
 
-```rok
+```tuff
 Player* player = null;
 ```
 
@@ -93,7 +93,7 @@ Rules:
 - `null` is not an integer literal and `0` is not implicitly assignable to a pointer.
 - `Player* p = 0` is rejected unless an explicit conversion is added later.
 - Pointer comparisons with `null` produce `bool`.
-- Dereferencing a null pointer remains invalid behavior under RokC’s intentionally unsafe memory model.
+- Dereferencing a null pointer remains invalid behavior under Tuff’s intentionally unsafe memory model.
 - `null` is not assignable to integers, structs, enums, or booleans.
 
 The compiler may use an internal null type for literal checking, but `null` is not intended to be a general user-declarable standalone type.
@@ -102,7 +102,7 @@ The compiler may use an internal null type for literal checking, but `null` is n
 
 The core syntax distinguishes fixed-size arrays from raw pointers:
 
-```rok
+```tuff
 int[4] values = { 1, 2, 3, 4 };
 int* pointer = values; // implicit decay to &values[0]
 ```
@@ -123,7 +123,7 @@ global zero-initialization rule.
 
 Fixed arrays compose into multidimensional arrays:
 
-```rok
+```tuff
 int[3][4] matrix;
 matrix[1][2] = 7;
 ```
@@ -133,7 +133,7 @@ Nested arrays are contiguous in row-major order. Decay applies to the outermost 
 
 `sizeof` preserves the array object before decay, following C:
 
-```rok
+```tuff
 int[4] values;
 int* pointer = values;
 
@@ -145,7 +145,7 @@ For a VLA, `sizeof` uses its runtime bound and returns a runtime `usize`.
 
 Variable-length arrays are also part of the core language:
 
-```rok
+```tuff
 void process(int count) {
     int[count] values;
 }
@@ -175,13 +175,13 @@ shares the original storage and never copies it.
 
 `void` represents the absence of a value and is initially valid only as a function return type:
 
-```rok
+```tuff
 void log_message(char* message) {
     // no return value
 }
 ```
 
-`void*` is not a valid RokC type. Generic functions and typed containers are the intended replacement for type-erased APIs. Raw byte-oriented APIs should use explicit types such as `u8*` together with a length. If C interoperability later requires untyped ABI pointers, that should be handled by an explicit FFI/opaque boundary rather than by making `void*` a normal language type.
+`void*` is not a valid Tuff type. Generic functions and typed containers are the intended replacement for type-erased APIs. Raw byte-oriented APIs should use explicit types such as `u8*` together with a length. If C interoperability later requires untyped ABI pointers, that should be handled by an explicit FFI/opaque boundary rather than by making `void*` a normal language type.
 
 ## Pointer arithmetic
 
@@ -206,7 +206,7 @@ Integer-width, signedness, integer/float, pointer/pointer, pointer/integer, and 
 
 The initial cast syntax is C-style:
 
-```rok
+```tuff
 i64 wider = (i64)value;
 float ratio = (float)count;
 ```
@@ -217,7 +217,7 @@ Because this syntax overlaps with parenthesized expressions, parsing `(Type)expr
 
 Unsuffixed numeric literals are compile-time values without a fixed runtime type. Their destination declaration may choose the type when the value is representable:
 
-```rok
+```tuff
 int x = 10;
 i32 y = 10;
 u8 z = 255;
@@ -225,7 +225,7 @@ u8 z = 255;
 
 This exception applies to literals, not to already-typed expressions:
 
-```rok
+```tuff
 int x = 10;
 i32 wrong = x;       // rejected
 i32 correct = (i32)x;
@@ -241,7 +241,7 @@ Literal range and sign validity are checked at compile time. The same contextual
 
 Binary operators require operands of the same type. Distinct typed operands are not implicitly promoted or converted:
 
-```rok
+```tuff
 i32 x = 10;
 i64 y = 20;
 i64 result = (i64)x + y;
@@ -285,9 +285,9 @@ generate such a visible method, but it must not change the no-implicit-copy rule
 
 ## Const qualification
 
-RokC will use C-style qualifier placement for both const pointees and const pointer bindings:
+Tuff will use C-style qualifier placement for both const pointees and const pointer bindings:
 
-```rok
+```tuff
 const int* p;          // pointer to const int
 int const* q;          // same meaning
 int* const r = ...;    // const pointer to mutable int
@@ -301,7 +301,7 @@ The type system must represent these independently:
 
 Adding `const` to an otherwise matching type does not require a cast. A type mismatch still requires an explicit conversion:
 
-```rok
+```tuff
 int a = 5;
 i32 b = 10;
 
@@ -314,7 +314,7 @@ For pointers, adding pointee constness is likewise allowed when the pointed-to t
 
 ## `sizeof`
 
-RokC provides C-style `sizeof(Type)` and `sizeof(expression)`. The result is a compile-time
+Tuff provides C-style `sizeof(Type)` and `sizeof(expression)`. The result is a compile-time
 unsigned target-sized value such as `usize`; the expression form does not evaluate its operand.
 `sizeof(char)` is always `1`, struct sizes include padding/alignment, pointer sizes depend on the
 target, and function types cannot be sized. Zero-sized types remain open. The lexer/parser still
